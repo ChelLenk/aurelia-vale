@@ -252,38 +252,46 @@ function updateCamera(dt) {
 function stageShot(name) {
   state.t = 12.4;
   if (name === "cover") {
-    state.mode = "title"; state.dusk = 0.32;
-    state.cam.x = 90; state.cam.y = 1380;
-    state.player.x = 560; state.player.y = 1960;
-    state.cart.x = 680; state.cart.y = 2030; state.cart.angle = -0.5;
+    // Title vista: sea and sailboats west, Ember Market's striped stalls
+    // mid-frame, courier beside the horse cart on the harbor road.
+    state.mode = "title"; state.dusk = 0.3;
+    state.cam.x = 40; state.cam.y = 1300;
+    state.player.x = 468; state.player.y = 1704; state.player.walkPhase = 1.6;
+    state.cart.x = 706; state.cart.y = 1752; state.cart.angle = -0.2;
     LANDMARKS.slice(0, 8).forEach((l) => state.discovered.add(l.id));
   } else if (name === "play") {
-    state.mode = "play"; state.dusk = 0.22; state.gold = 235;
-    state.questIndex = 2; state.carrying = true;
+    // Driving the astrolabe east: Vale Keep behind, Starfall Observatory
+    // and the river ahead, golden route under the wheels.
+    state.mode = "play"; state.dusk = 0.18; state.gold = 355;
+    state.questIndex = 4; state.carrying = true;
     state.driving = true;
-    state.cart.x = 745; state.cart.y = 1045; state.cart.angle = -1.15; state.cart.speed = 260;
+    state.cart.x = 2160; state.cart.y = 612; state.cart.angle = -0.1; state.cart.speed = 305;
+    state.cart.wheelSpin = 2.4;
     state.player.x = state.cart.x; state.player.y = state.cart.y;
-    ["harbor", "market", "windmill", "lighthouse", "village", "grove"].forEach((id) => state.discovered.add(id));
-    state.dialogue = { who: "Wren the miller", line: "Tidewatch Light has been dark three nights. Hurry, but enjoy the coast.", life: 99 };
-    state.cam.x = state.cart.x - view.w / 2; state.cam.y = state.cart.y - view.h / 2;
+    ["harbor", "market", "windmill", "lighthouse", "castle", "village", "grove"].forEach((id) => state.discovered.add(id));
+    state.dialogue = { who: "Castellan Rho", line: "Carry it gently. It points at stars that have not risen yet.", life: 99 };
+    state.cam.x = state.cart.x - view.w / 2 + 116; state.cam.y = state.cart.y - view.h / 2 + 34;
   } else if (name === "map") {
     state.mode = "map"; state.dusk = 0.3; state.gold = 470;
     state.questIndex = 4; state.carrying = true;
-    state.player.x = 2050; state.player.y = 900; state.player.angle = -0.4;
-    state.cart.x = 1980; state.cart.y = 960; state.cart.angle = -0.4;
+    state.player.x = 1980; state.player.y = 838; state.player.angle = -0.35;
+    state.cart.x = 1896; state.cart.y = 902; state.cart.angle = -0.35;
     LANDMARKS.forEach((l) => { if (l.id !== "dock") state.discovered.add(l.id); });
     state.cam.x = 1300; state.cam.y = 700;
   } else if (name === "dusk") {
     state.mode = "play"; state.dusk = 0.94; state.gold = 825;
     state.questIndex = 7; state.carrying = true;
     const shrine = landmarkById("shrine");
-    state.player.x = shrine.x - 150; state.player.y = shrine.y + 90; state.player.angle = -0.5;
+    state.player.x = shrine.x - 152; state.player.y = shrine.y + 112; state.player.angle = -0.5;
     state.player.walkPhase = 2.2;
-    state.cart.x = shrine.x - 290; state.cart.y = shrine.y + 170; state.cart.angle = -0.45;
+    state.cart.x = shrine.x - 336; state.cart.y = shrine.y + 252; state.cart.angle = 0.1;
     LANDMARKS.forEach((l) => state.discovered.add(l.id));
+    const alba = state.npcs.find((n) => n.name === "Sister Alba");
+    if (alba) { alba.x = shrine.x + 104; alba.y = shrine.y + 78; }
     state.toast = { text: "🔔 The Dawn Bell is almost home — ring it at the Sun Shrine", life: 99 };
-    burst(shrine.x, shrine.y - 90, "#ffd166", 40);
-    state.cam.x = shrine.x - view.w / 2; state.cam.y = shrine.y - view.h / 2 + 40;
+    burst(shrine.x, shrine.y - 90, "#ffd166", 44);
+    burst(state.player.x, state.player.y - 30, "#fff3b0", 18);
+    state.cam.x = shrine.x - view.w / 2 - 44; state.cam.y = shrine.y - view.h / 2 + 40;
   }
 }
 const shot = new URLSearchParams(location.search).get("shot");
@@ -298,7 +306,7 @@ function frame(now) {
   else state.t += dt; // staged scene: camera and actors stay where stageShot put them
   drawWorld(ctx, state, view);
   if (state.mode === "title") drawTitle(ctx, state, view);
-  else if (state.mode === "map") { drawHud(ctx, state, view); drawFullMap(ctx, state, view); }
+  else if (state.mode === "map") drawFullMap(ctx, state, view);
   else { drawHud(ctx, state, view); if (state.mode === "win") drawWin(ctx, state, view); }
   requestAnimationFrame(frame);
 }

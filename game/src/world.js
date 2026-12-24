@@ -101,25 +101,61 @@ export function mulberry(seed) {
   };
 }
 
+function distanceToRoad(x, y) {
+  let best = 1e18;
+  for (const [a, b] of ROADS) {
+    const la = landmarkById(a), lb = landmarkById(b);
+    const dx = lb.x - la.x, dy = lb.y - la.y;
+    const t = Math.max(0, Math.min(1, ((x - la.x) * dx + (y - la.y) * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(x - (la.x + dx * t), y - (la.y + dy * t)));
+  }
+  return best;
+}
+
 export function scatterWorld(seed = 7) {
   const rnd = mulberry(seed);
   const trees = [], rocks = [], flowers = [], houses = [], lamps = [];
-  for (let i = 0; i < 560; i++) {
+  const bushes = [], grass = [], crates = [], fences = [], hay = [], mushrooms = [];
+  for (let i = 0; i < 980; i++) {
     const x = 60 + rnd() * (WORLD.w - 120), y = 60 + rnd() * (WORLD.h - 120);
     if (distanceToRiver(x, y) < 85) continue;
-    if (LANDMARKS.some((l) => Math.hypot(l.x - x, l.y - y) < 150)) continue;
-    const groveBias = Math.hypot(1500 - x, 1350 - y) < 520;
-    if (groveBias || rnd() < 0.55) trees.push({ x, y, s: 0.55 + rnd() * 0.75, hue: rnd() });
+    if (distanceToRoad(x, y) < 62) continue;
+    if (LANDMARKS.some((l) => Math.hypot(l.x - x, l.y - y) < 190)) continue;
+    const groveBias = Math.hypot(1500 - x, 1350 - y) < 560;
+    const northPines = y < 620 && x > 900;
+    if (groveBias || northPines || rnd() < 0.62) trees.push({ x, y, s: 0.5 + rnd() * 0.72, hue: rnd() });
   }
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 240; i++) {
     const x = 60 + rnd() * (WORLD.w - 120), y = 60 + rnd() * (WORLD.h - 120);
     if (distanceToRiver(x, y) < 70) continue;
-    rocks.push({ x, y, s: 0.35 + rnd() * 0.7, rot: rnd() * 6.28 });
+    rocks.push({ x, y, s: 0.35 + rnd() * 0.85, rot: rnd() * 6.28 });
   }
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 3000; i++) {
     const x = 40 + rnd() * (WORLD.w - 80), y = 40 + rnd() * (WORLD.h - 80);
     if (distanceToRiver(x, y) < 65) continue;
-    flowers.push({ x, y, c: ["#ffd166", "#ff8fab", "#c9b8ff", "#ffffff"][i % 4] });
+    flowers.push({ x, y, c: ["#ffd166", "#ff8fab", "#c9b8ff", "#ffffff", "#ff7a59"][i % 5] });
+  }
+  for (let i = 0; i < 420; i++) {
+    const x = 50 + rnd() * (WORLD.w - 100), y = 50 + rnd() * (WORLD.h - 100);
+    if (distanceToRiver(x, y) < 75) continue;
+    if (distanceToRoad(x, y) < 48) continue;
+    if (LANDMARKS.some((l) => Math.hypot(l.x - x, l.y - y) < 120)) continue;
+    bushes.push({ x, y, s: 0.6 + rnd() * 0.9, hue: rnd() });
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = 40 + rnd() * (WORLD.w - 80), y = 40 + rnd() * (WORLD.h - 80);
+    if (distanceToRiver(x, y) < 60) continue;
+    grass.push({ x, y, s: 0.7 + rnd() * 0.9, lean: rnd() - 0.5 });
+  }
+  for (let i = 0; i < 44; i++) {
+    const x = 700 + rnd() * 1900, y = 1500 + rnd() * 900;
+    if (distanceToRiver(x, y) < 110) continue;
+    if (LANDMARKS.some((l) => Math.hypot(l.x - x, l.y - y) < 190)) continue;
+    hay.push({ x, y, s: 0.6 + rnd() * 0.45 });
+  }
+  for (let i = 0; i < 130; i++) {
+    const a = rnd() * Math.PI * 2, r = rnd() * 480;
+    mushrooms.push({ x: 1500 + Math.cos(a) * r, y: 1350 + Math.sin(a) * r * 0.8, s: 0.7 + rnd() * 0.8 });
   }
   for (const l of LANDMARKS) {
     const n = l.kind === "village" || l.kind === "market" ? 9 : 4;
@@ -129,12 +165,26 @@ export function scatterWorld(seed = 7) {
       houses.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r * 0.8,
         w: 44 + rnd() * 30, h: 34 + rnd() * 22, roof: ["#b85450", "#7c5cbf", "#2a9d8f", "#e07a5f", "#4361ee"][i % 5] });
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       const a = rnd() * Math.PI * 2;
-      lamps.push({ x: l.x + Math.cos(a) * (60 + rnd() * 130), y: l.y + Math.sin(a) * (60 + rnd() * 110) });
+      lamps.push({ x: l.x + Math.cos(a) * (60 + rnd() * 150), y: l.y + Math.sin(a) * (60 + rnd() * 125) });
+    }
+    // crates, barrels and sacks stacked around every plaza edge
+    for (let i = 0; i < 8; i++) {
+      const a = rnd() * Math.PI * 2;
+      crates.push({ x: l.x + Math.cos(a) * (105 + rnd() * 80), y: l.y + Math.sin(a) * (80 + rnd() * 70),
+        kind: i % 3, rot: rnd() * 0.8 - 0.4 });
+    }
+    // short fence runs guarding gardens and fields near the settled places
+    if (["village", "market", "windmill", "harbor", "shrine"].includes(l.kind)) {
+      for (let i = 0; i < 4; i++) {
+        const a = rnd() * Math.PI * 2, fx = l.x + Math.cos(a) * (230 + rnd() * 160);
+        const fy = l.y + Math.sin(a) * (190 + rnd() * 130), fa = rnd() * Math.PI;
+        fences.push({ x: fx, y: fy, dx: Math.cos(fa) * 150, dy: Math.sin(fa) * 150 });
+      }
     }
   }
-  return { trees, rocks, flowers, houses, lamps };
+  return { trees, rocks, flowers, houses, lamps, bushes, grass, crates, fences, hay, mushrooms };
 }
 
 // The courier's day: eight deliveries that cross the whole valley, on foot
