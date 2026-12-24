@@ -1,9 +1,11 @@
 // Aurelia Vale — entry program for make.fun's "Make the best open world
 // game" bounty (best-open-world-game-20261224-0000).
 //
-// The game itself is the static site under game/: a hand-drawn open valley
-// (3400 x 2500 paces, twelve named landmarks, a river with two bridges and
-// a real road graph) that a courier crosses on foot and by cart, following
+// The game itself is the static site under game/: a hand-painted open
+// valley (3400 x 2500 paces, twelve named landmarks across snowcap, pine
+// forest, grove, fields, meadow, ash-rock and shore biomes, a river with
+// two bridges and a real road graph) that a courier crosses on foot and
+// by horse cart, following
 // the golden route on the minimap and the full world map (M) to collect
 // eight parcels and deliver them before dusk. No network, no build step,
 // no library: plain ES modules on a canvas, sound synthesized in WebAudio.
