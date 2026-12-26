@@ -7,17 +7,20 @@
 **Aurelia Vale** is an open world courier game in one static page. You are
 the vale's courier: cross a 3400 × 2500-pace hand-painted valley — snowcap
 north, pine forest, elder grove, patchwork wheat fields, golden meadows,
-ash-rock forge country and a sandy western shore — on foot and by horse
+ash-rock forge country and a sandy western shore — on foot, by horse
 cart (chestnut horse in harness, striped canopy, ribboned parcels,
-lanterns),
-following the golden route over real roads between twelve named landmarks —
+lanterns) and by sailboat on the western sea and the river,
+following the golden route over real roads between eighteen named landmarks —
 Lantern Harbor, Ember Market, Windmill Hill, Tidewatch Light, Vale Keep,
 Starfall Observatory, Mistral Falls, Elder Grove, Cinder Forge, the Sun
-Shrine, Willow Village and South Dock. A river cuts the east side in two,
+Shrine, Willow Village, South Dock, Saltmarsh Ferry, Pinewatch Camp,
+Snowgate Pass, Gullspire Roost, Honeywick and Emberwick. A river cuts the east side in two,
 crossed by two wooden bridges; snowcap mountains close the north, the sea
 washes the west.
 
-Eight parcels wait with eight givers. Collect each one, follow the route
+Eight parcels wait with eight givers, and twenty townsfolk offer sixteen
+side errands (talk with F, arrive to complete) beside eighteen glowing
+waystones that pay gold to couriers who detour to light them. Collect each one, follow the route
 the road graph computes (Dijkstra over the landmark roads, drawn gold on
 the minimap and the full map), and deliver it before the day fades to
 dusk — ending with the Dawn Bell at the Sun Shrine. Discovering landmarks
@@ -44,8 +47,8 @@ in WebAudio.
 
 - **W A S D / arrows** — walk, or drive the cart
 - **SHIFT** — run on foot, boost in the cart
-- **SPACE** — brake · **E** — enter / leave the cart
-- **M** — full world map with the golden route · **F** — talk
+- **SPACE** — brake · **E** — enter / leave the cart or sailboat
+- **M** — full world map with the golden route · **F** — talk / side errands
 
 ## Layout
 
