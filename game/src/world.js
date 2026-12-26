@@ -17,6 +17,12 @@ export const LANDMARKS = [
   { id: "shrine",     name: "Sun Shrine",        x: 2050, y: 2050, kind: "shrine",     color: "#fff3b0" },
   { id: "village",    name: "Willow Village",    x: 1250, y: 2100, kind: "village",    color: "#a7f3d0" },
   { id: "dock",       name: "South Dock",        x: 3050, y: 2220, kind: "dock",       color: "#fda4af" },
+  { id: "ferry",      name: "Saltmarsh Ferry",   x: 430,  y: 1420, kind: "dock",       color: "#67e8f9" },
+  { id: "pinewatch",  name: "Pinewatch Camp",    x: 1180, y: 430,  kind: "grove",      color: "#86efac" },
+  { id: "snowgate",   name: "Snowgate Pass",     x: 1780, y: 260,  kind: "castle",     color: "#e0e7ff" },
+  { id: "gullspire",  name: "Gullspire Roost",   x: 3140, y: 820,  kind: "lighthouse", color: "#fde68a" },
+  { id: "honeywick",  name: "Honeywick",         x: 1620, y: 1820, kind: "village",    color: "#fbbf24" },
+  { id: "emberwick",  name: "Emberwick",         x: 2680, y: 1960, kind: "forge",      color: "#fb923c" },
 ];
 
 // Roads connect the landmarks; the golden route the player follows is the
@@ -29,6 +35,12 @@ export const ROADS = [
   ["falls", "forge"], ["falls", "observatory"], ["shrine", "forge"],
   ["shrine", "village"], ["forge", "dock"], ["shrine", "dock"],
   ["village", "dock"], ["lighthouse", "castle"],
+  ["ferry", "harbor"], ["ferry", "windmill"], ["ferry", "market"],
+  ["pinewatch", "windmill"], ["pinewatch", "castle"], ["pinewatch", "lighthouse"],
+  ["snowgate", "castle"], ["snowgate", "observatory"],
+  ["gullspire", "observatory"], ["gullspire", "falls"], ["gullspire", "forge"],
+  ["honeywick", "grove"], ["honeywick", "village"], ["honeywick", "shrine"],
+  ["emberwick", "shrine"], ["emberwick", "forge"], ["emberwick", "dock"],
 ];
 
 export const landmarkById = (id) => LANDMARKS.find((l) => l.id === id);
@@ -219,4 +231,44 @@ export const NPCS = [
   { name: "Sister Alba", home: "shrine", color: "#fff3b0" },
   { name: "Bram", home: "village", color: "#a7f3d0" },
   { name: "Noor", home: "grove", color: "#7be495" },
+  { name: "Fenna", home: "ferry", color: "#67e8f9" },
+  { name: "Bram the younger", home: "pinewatch", color: "#86efac" },
+  { name: "Yara", home: "snowgate", color: "#e0e7ff" },
+  { name: "Gull", home: "gullspire", color: "#fde68a" },
+  { name: "Maud", home: "honeywick", color: "#fbbf24" },
+  { name: "Cinder Tom", home: "emberwick", color: "#fb923c" },
+  { name: "Ivy", home: "village", color: "#a7f3d0" },
+  { name: "Pell", home: "market", color: "#ff7a59" },
+  { name: "Sorin", home: "dock", color: "#fda4af" },
+  { name: "Tilda", home: "falls", color: "#7ce7ff" },
 ];
+
+// Sixteen townsfolk side errands beside the eight main deliveries: talk to
+// someone (F) to take one on, carry it across the vale, arrive to complete it.
+export const SIDE_ERRANDS = [
+  { from: "ferry", to: "harbor", item: "tide table", reward: 25 },
+  { from: "harbor", to: "ferry", item: "coil of sailcloth", reward: 25 },
+  { from: "pinewatch", to: "castle", item: "pine resin cakes", reward: 30 },
+  { from: "snowgate", to: "observatory", item: "frost lens", reward: 35 },
+  { from: "gullspire", to: "falls", item: "gull-feather quills", reward: 30 },
+  { from: "honeywick", to: "market", item: "jars of honey", reward: 28 },
+  { from: "emberwick", to: "forge", item: "charcoal sacks", reward: 28 },
+  { from: "market", to: "honeywick", item: "empty honey jars", reward: 22 },
+  { from: "village", to: "grove", item: "seedling basket", reward: 24 },
+  { from: "grove", to: "pinewatch", item: "elder bark tea", reward: 32 },
+  { from: "windmill", to: "ferry", item: "flour for the ferry crew", reward: 26 },
+  { from: "lighthouse", to: "gullspire", item: "lamp wicks", reward: 34 },
+  { from: "falls", to: "emberwick", item: "mist water skins", reward: 30 },
+  { from: "shrine", to: "honeywick", item: "beeswax candles", reward: 26 },
+  { from: "dock", to: "emberwick", item: "iron rivets", reward: 30 },
+  { from: "observatory", to: "snowgate", item: "star charts", reward: 36 },
+];
+
+// Eighteen glowing waystones, one watching over each landmark's road:
+// pass close to light one and earn gold — discovery that rewards detours.
+export const WAYSTONES = LANDMARKS.map((l, i) => ({
+  id: `waystone-${l.id}`,
+  x: l.x + Math.cos(i * 2.399) * 265,
+  y: l.y + Math.sin(i * 2.399) * 205,
+  color: l.color,
+}));

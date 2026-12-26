@@ -5,7 +5,7 @@
 // and every screen the judge sees: title vista, HUD with quest tracker and
 // minimap, and the full world map. No images, no libraries: every tree,
 // boat, banner and bird is drawn on the canvas each frame.
-import { WORLD, LANDMARKS, ROADS, RIVER, BRIDGES, landmarkById, QUESTS, mulberry } from "./world.js";
+import { WORLD, LANDMARKS, ROADS, RIVER, BRIDGES, landmarkById, QUESTS, SIDE_ERRANDS, WAYSTONES, mulberry } from "./world.js";
 
 const TAU = Math.PI * 2;
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -342,6 +342,41 @@ function drawBoat(ctx, x, y, sail, t, s = 1) {
   ctx.fillStyle = sail; ctx.beginPath(); ctx.moveTo(2, -56); ctx.lineTo(34, 4); ctx.lineTo(2, 4); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.beginPath(); ctx.moveTo(2, -56); ctx.lineTo(18, 4); ctx.lineTo(2, 4); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(17 + Math.sin(t * 5 + x) * 2.5, -53); ctx.lineTo(0, -48); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// The courier's own sailboat: board with E at the coast, sail sea and river.
+export function drawSailboat(ctx, b, t, sailing) {
+  ctx.save(); ctx.translate(b.x, b.y + Math.sin(t * 1.7 + b.x) * 3);
+  ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.ellipse(0, 34, 52, 9, 0, 0, TAU); ctx.fill();
+  if (sailing) glowDot(ctx, 0, -30, 90, "rgba(139,233,253,.35)");
+  ctx.fillStyle = "#7c4a2d"; ctx.beginPath(); ctx.moveTo(-50, 10); ctx.lineTo(50, 10); ctx.lineTo(32, 34); ctx.lineTo(-32, 34); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#a9713f"; ctx.fillRect(-50, 4, 100, 9);
+  ctx.fillStyle = "#ffd166"; ctx.fillRect(-24, -8, 19, 13); ctx.fillStyle = "#ff8fab"; ctx.fillRect(4, -6, 16, 11);
+  ctx.strokeStyle = "#5c3d21"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -78); ctx.stroke();
+  const billow = Math.sin(t * 2.2) * 5;
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(3, -76); ctx.quadraticCurveTo(34 + billow, -38, 46, 2); ctx.lineTo(3, 2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(90,120,160,.5)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#e64980"; ctx.beginPath(); ctx.moveTo(-3, -70); ctx.quadraticCurveTo(-26 - billow, -40, -34, 0); ctx.lineTo(-3, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.moveTo(0, -80); ctx.lineTo(22 + Math.sin(t * 5) * 3, -74); ctx.lineTo(0, -67); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Glowing waystones: light all eighteen by passing close on your routes.
+export function drawWaystone(ctx, w, t, lit) {
+  ctx.save(); ctx.translate(w.x, w.y);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(2, 14, 24, 7, 0, 0, TAU); ctx.fill();
+  if (lit) glowDot(ctx, 0, -34, 72, "rgba(255,225,140,.55)");
+  ctx.fillStyle = lit ? "#8d99ae" : "#6b7f9e";
+  ctx.beginPath(); ctx.moveTo(-17, 14); ctx.lineTo(-11, -52); ctx.lineTo(0, -66); ctx.lineTo(12, -50); ctx.lineTo(17, 14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.25)";
+  ctx.beginPath(); ctx.moveTo(-11, -52); ctx.lineTo(0, -66); ctx.lineTo(2, 14); ctx.lineTo(-6, 14); ctx.closePath(); ctx.fill();
+  const pulse = lit ? 0.75 + Math.sin(t * 3 + w.x) * 0.25 : 0.35;
+  ctx.globalAlpha = pulse; ctx.fillStyle = w.color;
+  ctx.save(); ctx.translate(0, -34); ctx.rotate(Math.PI / 4); ctx.fillRect(-8, -8, 16, 16); ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = w.color; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(9, -12); ctx.moveTo(0, -20); ctx.lineTo(0, -4); ctx.stroke();
   ctx.restore();
 }
 
@@ -987,9 +1022,11 @@ export function drawWorld(ctx, state, view) {
     ctx.strokeStyle = "#5c3d21"; ctx.lineWidth = 2.2; ctx.stroke();
     ctx.fillStyle = "#ffb454"; ctx.beginPath(); ctx.arc(lamp.x + 13, lamp.y - 41, 3.4, 0, TAU); ctx.fill();
   }});
+  for (const w of WAYSTONES) if (vis(w.x, w.y, 120)) actors.push({ y: w.y, draw: () => drawWaystone(ctx, w, t, state.waystonesLit.has(w.id)) });
   for (const n of state.npcs) if (vis(n.x, n.y, 120)) actors.push({ y: n.y, draw: () => drawNpc(ctx, n, t) });
   actors.push({ y: state.cart.y + 8, draw: () => drawCart(ctx, state.cart, t, state.driving) });
-  if (!state.driving) actors.push({ y: state.player.y, draw: () => drawCourier(ctx, state.player, t, state.carrying) });
+  actors.push({ y: state.boat.y + 8, draw: () => drawSailboat(ctx, state.boat, t, state.sailing) });
+  if (!state.driving && !state.sailing) actors.push({ y: state.player.y, draw: () => drawCourier(ctx, state.player, t, state.carrying) });
   actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw());
   for (const l of visibleLandmarks) drawNameplate(ctx, l, state.discovered.has(l.id));
 
@@ -1135,11 +1172,21 @@ export function drawHud(ctx, state, view) {
   ctx.fillStyle = state.dusk > 0.8 ? "#e8ecff" : "#fff3b0";
   ctx.beginPath(); ctx.arc(barX + state.dusk * barW, 75.5, 5.4, 0, TAU); ctx.fill();
   ctx.restore();
+  // side errand + waystones strip under the ledger
+  panel(ctx, 22, 168, 452, 40, 0.82);
+  const se = state.sideErrand !== null ? SIDE_ERRANDS[state.sideErrand] : null;
+  text(ctx, se
+    ? `✦ Errand: ${se.item} → ${landmarkById(se.to).name} +${se.reward}g`
+    : `✦ Errands ${state.sideDone.size}/${SIDE_ERRANDS.length} · talk (F) to take one`,
+    40, 189, 15.5, "#a7f3d0", "left", 700, "Verdana, sans-serif");
+  text(ctx, `✦${state.waystonesLit.size}/${WAYSTONES.length}`, 462, 189, 15.5, "#ffe9a3", "right", 800, "Verdana, sans-serif");
   drawMinimap(ctx, state, view);
-  panel(ctx, 22, view.h - 64, 588, 44, 0.68);
-  text(ctx, state.driving
+  panel(ctx, 22, view.h - 64, 640, 44, 0.68);
+  text(ctx, state.sailing
+    ? "W A S D sail · SHIFT catch the wind · SPACE slow · E beach her · M map"
+    : state.driving
     ? "W A S D drive the horse cart · SPACE brake · E step out · M map · SHIFT boost"
-    : "W A S D walk · SHIFT run · E ride the horse cart · M map · F talk",
+    : "W A S D walk · SHIFT run · E cart / sailboat · M map · F talk / errands",
     40, view.h - 41, 16.5, "#dbe7f5", "left", 600, "Verdana, sans-serif");
   if (state.toast) {
     ctx.save(); ctx.globalAlpha = Math.min(1, state.toast.life);
@@ -1300,6 +1347,8 @@ const MAP_LABEL = { // dx, dy, align — hand-placed so no two names collide
   observatory: [-14, -30, "right"], falls: [18, 4, "left"], grove: [0, -30, "center"],
   market: [0, -30, "center"], harbor: [4, -30, "center"], village: [0, -30, "center"],
   shrine: [0, -30, "center"], forge: [0, -30, "center"], dock: [-6, -30, "right"],
+  ferry: [18, -20, "left"], pinewatch: [0, -30, "center"], snowgate: [-18, -32, "right"],
+  gullspire: [-16, 32, "right"], honeywick: [20, -22, "left"], emberwick: [-18, 6, "right"],
 };
 export function drawFullMap(ctx, state, view) {
   ctx.fillStyle = "rgba(6,14,28,.78)"; ctx.fillRect(0, 0, view.w, view.h);
@@ -1367,7 +1416,7 @@ export function drawFullMap(ctx, state, view) {
   text(ctx, "▲ you are here", fx, fy + 34, 16.5, "#ffffff", "center", 800, "Verdana, sans-serif");
   // legend
   const ly = my + mh + 30;
-  const legend = [["#ffd166", "golden route"], ["#2a9d8f", "horse cart"], ["#ffffff", "you"], ["#8be9fd", "river & bridges"]];
+  const legend = [["#ffd166", "golden route"], ["#2a9d8f", "horse cart"], ["#67e8f9", "sailboat"], ["#ffffff", "you"]];
   ctx.font = "600 16.5px Verdana, sans-serif";
   const legendW = legend.reduce((a, [, s]) => a + 30 + ctx.measureText(s).width + 30, 0);
   let lx = view.w / 2 - legendW / 2 - 90;
@@ -1399,9 +1448,9 @@ export function drawTitle(ctx, state, view) {
   ctx.moveTo(view.w / 2 + 26, 240); ctx.lineTo(view.w / 2 + 330, 240); ctx.stroke();
   ctx.save(); ctx.translate(view.w / 2, 240); ctx.rotate(Math.PI / 4);
   ctx.fillStyle = "#ffd166"; ctx.fillRect(-8, -8, 16, 16); ctx.restore();
-  text(ctx, "Cross a living valley on foot and by horse cart — 12 landmarks, one river, eight deliveries before dusk.",
+  text(ctx, "Cross a living valley on foot, by horse cart and by sail — 18 landmarks, 8 deliveries, 16 side errands.",
     view.w / 2, 272, 24.5, "#ffffff", "center", 600);
-  const chips = ["🐴 horse cart", "🧭 golden route", "🏰 12 landmarks", "🌇 day to dusk", "✉ 8 deliveries"];
+  const chips = ["🐴 horse cart", "⛵ sailboat", "🧭 golden route", "🏰 18 landmarks", "✉ 8 + 16 errands"];
   ctx.font = "700 16.5px Verdana, sans-serif";
   const widths = chips.map((c) => ctx.measureText(c).width + 34);
   let cx = view.w / 2 - (widths.reduce((a, b) => a + b, 0) + (chips.length - 1) * 12) / 2;
@@ -1413,10 +1462,10 @@ export function drawTitle(ctx, state, view) {
     cx += widths[i] + 12;
   });
   const cards = [
-    ["🗺  EXPLORE", "Harbor, castle, falls,\nobservatory & elder grove"],
+    ["🗺  EXPLORE 18 PLACES", "Harbor, Snowgate, Gullspire,\nfalls, observatory & grove"],
     ["🧭  FOLLOW THE ROUTE", "Golden roads on the map\nlead every delivery home"],
-    ["🐴  WALK OR DRIVE", "Stroll the grove, then take\nthe reins and boost the hills"],
-    ["✉  DELIVER BY DUSK", "Eight parcels, eight stories,\none Dawn Bell to ring"],
+    ["⛵  WALK, DRIVE, SAIL", "Cart the hills, then raise\nthe sail on sea and river"],
+    ["✉  DELIVER BY DUSK", "8 parcels + 16 side errands,\n20 townsfolk, one Dawn Bell"],
   ];
   const cw = 292, gap = 22, total = cards.length * cw + (cards.length - 1) * gap;
   cards.forEach(([head, body], i) => {
@@ -1434,7 +1483,7 @@ export function drawTitle(ctx, state, view) {
   ctx.strokeStyle = "#fff3b0"; ctx.lineWidth = 3; ctx.stroke();
   text(ctx, "▶  PRESS ENTER OR CLICK TO RIDE", 0, 2, 27, "#3b2f4a", "center", 900, "Verdana, sans-serif");
   ctx.restore();
-  text(ctx, "WASD move · E enter cart · M world map · F talk · SHIFT run / boost",
+  text(ctx, "WASD move · E cart / sailboat · M world map · F talk & errands · SHIFT run / boost / sail",
     view.w / 2, view.h - 36, 17, "#bcd3ea", "center", 600, "Verdana, sans-serif");
 }
 
@@ -1449,7 +1498,7 @@ export function drawWin(ctx, state, view) {
   panel(ctx, view.w / 2 - 430, view.h / 2 - 270, 860, 540, 0.94);
   text(ctx, "🔔", view.w / 2, view.h / 2 - 196, 76, "#ffd166", "center");
   text(ctx, "THE DAWN BELL RINGS", view.w / 2, view.h / 2 - 116, 54, "#ffe9a3", "center", 900);
-  text(ctx, "Eight deliveries, twelve landmarks, one whole valley crossed before dusk.", view.w / 2, view.h / 2 - 56, 23, "#ffffff", "center", 600);
+  text(ctx, "Eight deliveries, eighteen landmarks, one whole valley crossed before dusk.", view.w / 2, view.h / 2 - 56, 23, "#ffffff", "center", 600);
   const rows = [
     ["Gold earned", `${state.gold}`],
     ["Places discovered", `${state.discovered.size} / ${LANDMARKS.length}`],

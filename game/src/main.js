@@ -2,7 +2,7 @@
 // Walk the valley on foot or take the cart, follow the golden route over
 // real roads between twelve named landmarks, collect each parcel from its
 // giver and deliver it before dusk. Press M any time for the world map.
-import { WORLD, LANDMARKS, QUESTS, NPCS, landmarkById, findRoute, nearestLandmark, scatterWorld, distanceToRiver, onBridge } from "./world.js";
+import { WORLD, LANDMARKS, QUESTS, SIDE_ERRANDS, WAYSTONES, NPCS, landmarkById, findRoute, nearestLandmark, scatterWorld, distanceToRiver, onBridge } from "./world.js";
 import { drawWorld, drawHud, drawFullMap, drawTitle, drawWin } from "./render.js";
 import { initAudio, sfx } from "./audio.js";
 
@@ -27,7 +27,9 @@ const state = {
   discovered: new Set(["harbor"]),
   player: { x: harbor.x + 60, y: harbor.y + 40, angle: 0, walkPhase: 0, vx: 0, vy: 0 },
   cart: { x: harbor.x + 150, y: harbor.y + 90, angle: -0.4, speed: 0, wheelSpin: 0 },
-  driving: false,
+  boat: { x: 215, y: 1480, angle: -1.2, speed: 0 },
+  driving: false, sailing: false,
+  sideErrand: null, sideDone: new Set(), waystonesLit: new Set(),
   cam: { x: 0, y: 0 },
   particles: [], toast: null, dialogue: null,
   npcs: NPCS.map((n, i) => {
@@ -36,7 +38,7 @@ const state = {
       seed: i * 1.7, wander: Math.random() * 6.28 };
   }),
   scatter,
-  get focus() { return this.driving ? this.cart : this.player; },
+  get focus() { return this.sailing ? this.boat : this.driving ? this.cart : this.player; },
   get objective() {
     const q = QUESTS[this.questIndex];
     return q ? landmarkById(this.carrying ? q.to : q.from) : null;
@@ -69,7 +71,7 @@ window.addEventListener("keydown", (e) => {
   else if (state.mode === "win" && k === "enter") { state.mode = "play"; }
   else if (k === "m" && (state.mode === "play" || state.mode === "map")) state.mode = state.mode === "map" ? "play" : "map";
   else if (k === "escape" && state.mode === "map") state.mode = "play";
-  else if (k === "e" && state.mode === "play") toggleCart();
+  else if (k === "e" && state.mode === "play") toggleVehicle();
   else if (k === "f" && state.mode === "play") talkToNearest();
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -85,6 +87,23 @@ function startGame() {
   toast(`✉ Collect the ${q.item} at ${landmarkById(q.from).name}`);
 }
 
+function onWater(x, y) { return x < 315 || distanceToRiver(x, y) < 78; }
+function toggleVehicle() {
+  if (state.sailing) {
+    state.sailing = false;
+    state.player.x = Math.min(WORLD.w - 46, state.boat.x + 85);
+    state.player.y = state.boat.y;
+    toast("You beach the sailboat and step ashore.");
+    return;
+  }
+  if (!state.driving && Math.hypot(state.player.x - state.boat.x, state.player.y - state.boat.y) < 150) {
+    state.sailing = true;
+    toast("⛵ You raise the sail. W A S D steers, SHIFT catches the wind, E beaches her.");
+    sfx.talk();
+    return;
+  }
+  toggleCart();
+}
 function toggleCart() {
   if (state.driving) {
     state.driving = false;
@@ -120,7 +139,25 @@ function talkToNearest() {
     village: "Willow Village: nine houses, one well, endless tea.",
     grove: "The elder trees remember every courier. Walk gently.",
     dock: "South Dock, last stop before the wide water.",
+    ferry: "The ferry crosses at dawn, but your sailboat answers to the wind.",
+    pinewatch: "Pinewatch keeps the north road. Resin cakes keep us.",
+    snowgate: "Snowgate Pass: mind the drifts, courier.",
+    gullspire: "The gulls nest high and gossip higher.",
+    honeywick: "Honeywick honey, sweetest in the vale.",
+    emberwick: "Emberwick charcoal burns clean and long.",
   };
+  // townsfolk side errands: take one on by talking, complete it by arriving
+  if (!state.sideErrand) {
+    const idx = SIDE_ERRANDS.findIndex((e, i) => e.from === best.home && !state.sideDone.has(i));
+    if (idx >= 0) {
+      state.sideErrand = idx;
+      const e = SIDE_ERRANDS[idx];
+      state.dialogue = { who: best.name, life: 6,
+        line: `Side errand: carry the ${e.item} to ${landmarkById(e.to).name} for ${e.reward} gold? You already have it — go!` };
+      sfx.pickup();
+      return;
+    }
+  }
   state.dialogue = { who: best.name, line: lines[best.home] || "Fine day for a delivery.", life: 5 };
   sfx.talk();
 }
@@ -150,7 +187,27 @@ function update(dt) {
   if (state.mode !== "play") { updateCamera(dt); return; }
 
   const run = keys.has("shift");
-  if (state.driving) {
+  if (state.sailing) {
+    const b = state.boat;
+    if (keys.has("w") || keys.has("arrowup")) b.speed += (run ? 320 : 210) * dt;
+    if (keys.has("s") || keys.has("arrowdown")) b.speed -= 170 * dt;
+    if (keys.has(" ")) b.speed *= Math.pow(0.02, dt);
+    b.speed *= Math.pow(0.5, dt);
+    b.speed = Math.max(-120, Math.min(run ? 460 : 330, b.speed));
+    const steer = (keys.has("a") || keys.has("arrowleft") ? -1 : 0) + (keys.has("d") || keys.has("arrowright") ? 1 : 0);
+    b.angle += steer * dt * 1.7 * Math.sign(b.speed || 1) * Math.min(1, Math.abs(b.speed) / 120);
+    const nx = b.x + Math.cos(b.angle) * b.speed * dt;
+    const ny = b.y + Math.sin(b.angle) * b.speed * dt;
+    if (onWater(nx, ny)) { state.distance += Math.hypot(nx - b.x, ny - b.y); b.x = nx; b.y = ny; }
+    else { b.speed *= 0.35; if (!state.toast) toast("Shallow water — steer for the sea or the river channel."); }
+    b.x = Math.max(45, Math.min(WORLD.w - 45, b.x));
+    b.y = Math.max(55, Math.min(WORLD.h - 45, b.y));
+    if (Math.abs(b.speed) > 150 && Math.random() < 0.6) {
+      state.particles.push({ x: b.x - Math.cos(b.angle) * 52, y: b.y - Math.sin(b.angle) * 52,
+        vx: -Math.cos(b.angle) * 45, vy: -Math.sin(b.angle) * 45, r: 3.6, color: "#dff6ff", life: 0.8 });
+    }
+    state.player.x = b.x; state.player.y = b.y;
+  } else if (state.driving) {
     const c = state.cart;
     const accel = run ? 340 : 230;
     if (keys.has("w") || keys.has("arrowup")) c.speed += accel * dt;
@@ -201,6 +258,29 @@ function update(dt) {
       toast(`◆ Discovered ${l.name}  ·  +15 gold`);
       burst(l.x, l.y - 60, l.color, 30);
       sfx.discover();
+    }
+  }
+  // light waystones by passing close — detours pay
+  for (const w of WAYSTONES) {
+    if (!state.waystonesLit.has(w.id) && Math.hypot(w.x - state.focus.x, w.y - state.focus.y) < 78) {
+      state.waystonesLit.add(w.id);
+      state.gold += 10;
+      toast(`✦ Waystone lit ${state.waystonesLit.size}/${WAYSTONES.length}  ·  +10 gold`);
+      burst(w.x, w.y - 46, w.color, 24);
+      sfx.discover();
+    }
+  }
+  // side errand completion on arrival
+  if (state.sideErrand !== null) {
+    const e = SIDE_ERRANDS[state.sideErrand];
+    const dest = landmarkById(e.to);
+    if (Math.hypot(dest.x - state.focus.x, dest.y - state.focus.y) < 115) {
+      state.sideDone.add(state.sideErrand);
+      state.sideErrand = null;
+      state.gold += e.reward;
+      toast(`✓ Side errand done: ${e.item} to ${dest.name}  ·  +${e.reward} gold (${state.sideDone.size}/${SIDE_ERRANDS.length})`);
+      burst(dest.x, dest.y - 50, "#a7f3d0", 36);
+      sfx.deliver();
     }
   }
   // quest pickup / delivery
@@ -258,7 +338,8 @@ function stageShot(name) {
     state.cam.x = 40; state.cam.y = 1300;
     state.player.x = 468; state.player.y = 1704; state.player.walkPhase = 1.6;
     state.cart.x = 706; state.cart.y = 1752; state.cart.angle = -0.2;
-    LANDMARKS.slice(0, 8).forEach((l) => state.discovered.add(l.id));
+    state.boat.x = 200; state.boat.y = 1620; state.boat.angle = -0.9;
+    LANDMARKS.slice(0, 12).forEach((l) => state.discovered.add(l.id));
   } else if (name === "play") {
     // Driving the astrolabe east: Vale Keep behind, Starfall Observatory
     // and the river ahead, golden route under the wheels.
@@ -268,7 +349,9 @@ function stageShot(name) {
     state.cart.x = 2160; state.cart.y = 612; state.cart.angle = -0.1; state.cart.speed = 305;
     state.cart.wheelSpin = 2.4;
     state.player.x = state.cart.x; state.player.y = state.cart.y;
-    ["harbor", "market", "windmill", "lighthouse", "castle", "village", "grove"].forEach((id) => state.discovered.add(id));
+    ["harbor", "market", "windmill", "lighthouse", "castle", "village", "grove", "ferry", "pinewatch", "honeywick"].forEach((id) => state.discovered.add(id));
+    state.sideErrand = 2; // pine resin cakes to Vale Keep, shown in the ledger
+    WAYSTONES.slice(0, 7).forEach((w) => state.waystonesLit.add(w.id));
     state.dialogue = { who: "Castellan Rho", line: "Carry it gently. It points at stars that have not risen yet.", life: 99 };
     state.cam.x = state.cart.x - view.w / 2 + 116; state.cam.y = state.cart.y - view.h / 2 + 34;
   } else if (name === "map") {
@@ -286,6 +369,8 @@ function stageShot(name) {
     state.player.walkPhase = 2.2;
     state.cart.x = shrine.x - 336; state.cart.y = shrine.y + 252; state.cart.angle = 0.1;
     LANDMARKS.forEach((l) => state.discovered.add(l.id));
+    SIDE_ERRANDS.slice(0, 12).forEach((_, i) => state.sideDone.add(i));
+    WAYSTONES.forEach((w) => state.waystonesLit.add(w.id));
     const alba = state.npcs.find((n) => n.name === "Sister Alba");
     if (alba) { alba.x = shrine.x + 104; alba.y = shrine.y + 78; }
     state.toast = { text: "🔔 The Dawn Bell is almost home — ring it at the Sun Shrine", life: 99 };
